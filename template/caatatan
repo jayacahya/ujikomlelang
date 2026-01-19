@@ -1,0 +1,158 @@
+ <!-- untuk menampilkan data select option -->
+ <?php while ($sp = mysqli_fetch_assoc($data_spp)) { ?>
+     <option value="<?= $sp['id_spp']; ?>">
+         Tahun <?= $sp['tahun']; ?> - Rp <?= number_format($sp['nominal']); ?>
+     </option>
+ <?php } ?>
+ <!-- untuk menampilan data select dengan array -->
+ <?php
+    $bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    foreach ($bulan as $b) echo "<option value='$b'>$b</option>";
+    ?>
+
+
+ <!-- pembayaran secara keseluruhan bulan -->
+ <div class="mb-3">
+     <label class="form-label">Bulan Dibayar (boleh pilih lebih dari 1)</label>
+     <select name="bulan_dibayar[]" class="form-control" multiple required>
+         <?php
+            $bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            foreach ($bulan as $b) {
+                echo "<option value='$b'>$b</option>";
+            }
+            ?>
+     </select>
+     <small class="text-muted">Tekan CTRL (Windows) / CMD (Mac) untuk memilih banyak bulan</small>
+ </div>
+
+
+
+ <!-- jik insert ada 4 -->
+ <?php
+    if (isset($_POST['tambah'])) {
+
+        $kd_barang = $_POST['kd_barang'] ?? '';
+        $barang    = $_POST['nama_barang'] ?? '';
+        $jumlah    = $_POST['jumlah'];
+        $harga     = $_POST['harga'];
+
+        // Cek apakah kode sudah digunakan
+        $cek_barang = mysqli_query($conn, "SELECT * FROM tbarang WHERE kd_barang ='$kd_barang'");
+        if (mysqli_num_rows($cek_barang) > 0) {
+
+            $alert_err = "Kode Sudah Ada";
+        } else {
+
+            // INSERT 1: tabel utama
+            $insert1 = mysqli_query($conn, "
+            INSERT INTO tbarang(kd_barang, nama_barang, jumlah, harga)
+            VALUES('$kd_barang', '$barang', '$jumlah', '$harga')
+        ");
+
+            if ($insert1) {
+
+                // INSERT 2
+                $insert2 = mysqli_query($conn, "
+                INSERT INTO tstok_masuk(kd_barang, jumlah_masuk, tanggal)
+                VALUES('$kd_barang', '$jumlah', NOW())
+            ");
+
+                // INSERT 3
+                $insert3 = mysqli_query($conn, "
+                INSERT INTO tlog(kode, aksi, user, waktu)
+                VALUES('$kd_barang', 'insert barang', '{$_SESSION['nama']}', NOW())
+            ");
+
+                // INSERT 4
+                $insert4 = mysqli_query($conn, "
+                INSERT INTO thistori(kd_barang, aksi, tanggal)
+                VALUES('$kd_barang', 'tambah barang', NOW())
+            ");
+
+                // CEK semua berhasil
+                if ($insert2 && $insert3 && $insert4) {
+                    $alert = "Berhasil tambah data ke 4 tabel.";
+                } else {
+                    $alert_err = "Insert tambahan gagal: " . mysqli_error($conn);
+                }
+            } else {
+                $alert_err = "Insert utama gagal: " . mysqli_error($conn);
+            }
+        }
+    }
+    ?>
+
+
+ <!-- crud -->
+ <?php
+    $host = "localhost";
+    $root = "root";
+    $pass = "";
+    $database = "kampus";
+
+    $conn = mysqli_connect("$host", "$root", $pass, $database);
+
+    if (isset($_POST['simpan'])) {
+        $id = $_POST['id'];
+        $nim = $_POST['nim'];
+        $nama = $_POST['nama'];
+        $alamat = $_POST['alamat'];
+        $fakultas = $_POST['fakultas'];
+
+        if ($id == "") {
+            $cek =  mysqli_query($conn, "SELECT * FROM mahasiswa WHERE nim = '$nim'");
+        } else {
+            $cek =  mysqli_query($conn, "SELECT * FROM mahasiswa WHERE nim = '$nim' AND id!= '$id'");
+        }
+        if (mysqli_num_rows($cek) > 0) {
+    ?> <div class="alert alert-warning" role="alert">
+             NIM Sudah Di
+         </div>
+ <?php
+        } else {
+            if ($id == "") { {
+                    $r = mysqli_query($conn, "INSERT INTO mahasiswa (nim, nama, alamat, fakultas) 
+                            VALUES ('$nim', '$nama', '$alamat', '$fakultas')");
+
+                    if ($r) {
+                        echo '<div class="alert alert-success" role="alert">
+                Data Berhasil Disimpan!
+            </div>';
+                    } else {
+                        echo "<div class='alert alert-danger' role='alert'>
+                Gagal menyimpan data: " . mysqli_error($conn) . "
+            </div>";
+                    }
+                }
+            } else {
+                mysqli_query($conn, "UPDATE mahasiswa SET nim='$nim', nama='$nama', alamat='$alamat', fakultas='$fakultas' WHERE id='$id'");
+            }
+
+            header("location: crud.php");
+        }
+    }
+
+    if (isset($_GET['hapus'])) {
+        $id = $_GET['hapus'];
+        mysqli_query($conn, "DELETE FROM mahasiswa WHERE id=$id");
+        header("Location: crud.php");
+        exit;
+    }
+
+
+    $idEdit = "";
+    $nim = "";
+    $nama = "";
+    $alamat = "";
+    $fakultas = "";
+
+    if (isset($_GET['edit'])) {
+        $idEdit = $_GET['edit'];
+        $q = mysqli_query($conn, "SELECT * FROM mahasiswa WHERE id=$idEdit");
+        $data = mysqli_fetch_assoc($q);
+        $nim = $data['nim'];
+        $nama = $data['nama'];
+        $alamat = $data['alamat'];
+        $fakultas = $data['fakultas'];
+    }
+    ?>
